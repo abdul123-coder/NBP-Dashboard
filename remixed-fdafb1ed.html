@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NBP Daily Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2128;
+    --border: #30363d;
+    --accent: #f97316;
+    --accent2: #3b82f6;
+    --accent3: #22c55e;
+    --accent4: #a855f7;
+    --danger: #ef4444;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --green: #22c55e;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: linear-gradient(135deg, #1a1f2e 0%, #161b22 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-logo {
+    width: 40px; height: 40px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; color: white;
+  }
+  .header-title h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+  .header-title p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .header-meta { display: flex; gap: 20px; align-items: center; }
+  .meta-pill {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .meta-pill span { color: var(--text); font-weight: 600; }
+
+  /* LAYOUT */
+  .main { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
+
+  /* KPI CARDS */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .kpi-card:hover { border-color: #484f58; }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 12px 12px 0 0;
+  }
+  .kpi-card.orange::before { background: var(--accent); }
+  .kpi-card.blue::before { background: var(--accent2); }
+  .kpi-card.green::before { background: var(--accent3); }
+  .kpi-card.purple::before { background: var(--accent4); }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 10px; }
+  .kpi-value { font-size: 32px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+  .kpi-value.orange { color: var(--accent); }
+  .kpi-value.blue { color: var(--accent2); }
+  .kpi-value.green { color: var(--accent3); }
+  .kpi-value.purple { color: var(--accent4); }
+  .kpi-sub { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+  .kpi-sub-label { font-size: 12px; color: var(--muted); }
+  .badge {
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge.up { background: rgba(34,197,94,0.15); color: var(--green); }
+  .badge.down { background: rgba(239,68,68,0.15); color: var(--red); }
+
+  /* SECTION GRID */
+  .section-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .section-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .section-grid-full {
+    margin-bottom: 16px;
+  }
+
+  /* CHART CARD */
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .chart-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .chart-card-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .chart-card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* MTD OVERVIEW TABLE */
+  .mtd-table { width: 100%; border-collapse: collapse; }
+  .mtd-table th {
+    text-align: left;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .mtd-table th:not(:first-child) { text-align: right; }
+  .mtd-table td {
+    padding: 10px 0;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(48,54,61,0.5);
+  }
+  .mtd-table td:not(:first-child) { text-align: right; }
+  .mtd-table td:first-child { font-weight: 600; color: var(--text); }
+  .mtd-table td.num { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .diff-pos { color: var(--green); font-weight: 700; }
+  .diff-neg { color: var(--red); font-weight: 700; }
+
+  /* PARTNER TABLE */
+  .partner-table { width: 100%; border-collapse: collapse; }
+  .partner-table th {
+    text-align: right;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    padding: 0 6px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .partner-table th:first-child { text-align: left; }
+  .partner-table td {
+    padding: 8px 6px;
+    font-size: 12px;
+    border-bottom: 1px solid rgba(48,54,61,0.4);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .partner-table td:first-child { text-align: left; font-weight: 600; color: var(--text); }
+  .partner-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* PROGRESS BAR */
+  .progress-row { display: flex; flex-direction: column; gap: 10px; }
+  .progress-item { display: flex; flex-direction: column; gap: 4px; }
+  .progress-label { display: flex; justify-content: space-between; align-items: center; }
+  .progress-name { font-size: 12px; color: var(--text); }
+  .progress-val { font-size: 12px; color: var(--muted); }
+  .progress-bar-bg {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.8s ease;
+  }
+
+  /* TAB */
+  .tab-group { display: flex; gap: 4px; }
+  .tab-btn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: white; font-weight: 600; }
+  .tab-btn:hover:not(.active) { border-color: #484f58; color: var(--text); }
+
+  /* CHART HEIGHT */
+  .chart-wrap { position: relative; }
+  .chart-wrap.h200 { height: 200px; }
+  .chart-wrap.h240 { height: 240px; }
+  .chart-wrap.h280 { height: 280px; }
+  .chart-wrap.h320 { height: 320px; }
+
+  /* FOOTER */
+  .footer {
+    text-align: center;
+    padding: 24px 32px;
+    font-size: 11px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    margin-top: 16px;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 1200px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .section-grid { grid-template-columns: 1fr; }
+    .section-grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="header-logo">BB</div>
+    <div class="header-title">
+      <h1>NBP Daily Performance Tracker</h1>
+      <p>New Buyer Programme · FY 2026–27</p>
+    </div>
+  </div>
+  <div class="header-meta">
+    <div class="meta-pill">MTD: <span>01 Jun → 22 Jun 2026</span></div>
+    <div class="meta-pill">FTD: <span>22 Jun 2026</span></div>
+    <div class="meta-pill">Generated: <span>23 Jun 2026</span></div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card orange">
+      <div class="kpi-label">Jun MTD Total Redemptions</div>
+      <div class="kpi-value orange">3,89,704</div>
+      <div class="kpi-sub">
+        <span class="kpi-sub-label">vs May MTD 4,19,462</span>
+        <span class="badge down">▼ 7.1%</span>
+      </div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">FO + Lost (Jun MTD)</div>
+      <div class="kpi-value blue">1,76,888</div>
+      <div class="kpi-sub">
+        <span class="kpi-sub-label">vs May 2,80,571</span>
+        <span class="badge down">▼ 37.0%</span>
+      </div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">FO Count (Jun MTD)</div>
+      <div class="kpi-value green">1,14,397</div>
+      <div class="kpi-sub">
+        <span class="kpi-sub-label">vs May 2,28,217</span>
+        <span class="badge down">▼ 49.9%</span>
+      </div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Lost Count (Jun MTD)</div>
+      <div class="kpi-value purple">62,533</div>
+      <div class="kpi-sub">
+        <span class="kpi-sub-label">vs May 52,354</span>
+        <span class="badge up">▲ 19.4%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAILY TREND + MTD OVERVIEW -->
+  <div class="section-grid">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Daily Redemptions Trend</div>
+          <div class="chart-card-sub">Jun 2026 vs May 2026 · Total daily count</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>Jun 2026</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div>May 2026</div>
+        </div>
+      </div>
+      <div class="chart-wrap h280">
+        <canvas id="dailyTrendChart"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">MTD Overview</div>
+          <div class="chart-card-sub">Jun 22nd vs May (same period)</div>
+        </div>
+      </div>
+      <table class="mtd-table">
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>May</th>
+            <th>Jun</th>
+            <th>Diff</th>
+            <th>Δ%</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Overall</td>
+            <td class="num">4,19,462</td>
+            <td class="num">3,89,704</td>
+            <td class="diff-neg">-29,758</td>
+            <td class="diff-neg">-7.1%</td>
+          </tr>
+          <tr>
+            <td>FO + Lost</td>
+            <td class="num">2,80,571</td>
+            <td class="num">1,76,888</td>
+            <td class="diff-neg">-1,03,683</td>
+            <td class="diff-neg">-37.0%</td>
+          </tr>
+          <tr>
+            <td>FO</td>
+            <td class="num">2,28,217</td>
+            <td class="num">1,14,397</td>
+            <td class="diff-neg">-1,13,820</td>
+            <td class="diff-neg">-49.9%</td>
+          </tr>
+          <tr>
+            <td>Lost</td>
+            <td class="num">52,354</td>
+            <td class="num">62,533</td>
+            <td class="diff-pos">+10,179</td>
+            <td class="diff-pos">+19.4%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style="margin-top:20px">
+        <div class="chart-card-title" style="margin-bottom:14px">MTD Cumulative Diff % (Jun vs May)</div>
+        <div class="chart-wrap h120" style="height:120px">
+          <canvas id="diffChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FO+LOST DAILY + PARTNER PIE -->
+  <div class="section-grid">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Daily FO + Lost Count</div>
+          <div class="chart-card-sub">Jun 2026 vs May 2026</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>Jun FO+Lost</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(59,130,246,0.5)"></div>May FO+Lost</div>
+        </div>
+      </div>
+      <div class="chart-wrap h260" style="height:260px">
+        <canvas id="foLostChart"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Partner Mix (Jun MTD)</div>
+          <div class="chart-card-sub">Total redemptions by partner</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="partnerDonut"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- PARTNER COMPARISON TABLE -->
+  <div class="section-grid-full">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Partner-wise MTD Comparison — Jun vs May 2026</div>
+          <div class="chart-card-sub">Breakdown by FO, Lost, Active redemptions per partner</div>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="partner-table">
+          <thead>
+            <tr>
+              <th>Partner</th>
+              <th>Jun MTD</th>
+              <th>May MTD</th>
+              <th>Jun FO</th>
+              <th>May FO</th>
+              <th>Jun Lost</th>
+              <th>May Lost</th>
+              <th>Jun Active</th>
+              <th>May Active</th>
+              <th>Jun vs May</th>
+            </tr>
+          </thead>
+          <tbody id="partnerTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP CAMPAIGNS + FUNDED BY -->
+  <div class="section-grid">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Top Campaigns by Redemptions (Jun MTD)</div>
+          <div class="chart-card-sub">Voucher-level performance</div>
+        </div>
+      </div>
+      <div class="chart-wrap h320" style="height:320px">
+        <canvas id="campaignBar"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Funding Source Breakdown (Jun MTD)</div>
+          <div class="chart-card-sub">Redemptions by funded-by category</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="fundedDonut"></canvas>
+      </div>
+      <div style="margin-top: 20px">
+        <div class="progress-row" id="fundedProgress"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PARTNER TREND BARS -->
+  <div class="section-grid-full">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Partner MTD — Jun vs May Comparison</div>
+          <div class="chart-card-sub">Total redemptions grouped by partner</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>Jun 2026</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(59,130,246,0.5)"></div>May 2026</div>
+        </div>
+      </div>
+      <div class="chart-wrap h240" style="height:240px">
+        <canvas id="partnerGroupBar"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  NBP Daily Performance Tracker · BigBasket · FY 2026–27 · Source: Raw data sheet &amp; Overall_redemptions_daily · Generated 23 Jun 2026
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────
+const dailyJun = [
+  {date:'Jun 1',total:12811,fo_lost:6622},{date:'Jun 2',total:12733,fo_lost:6307},
+  {date:'Jun 3',total:9969,fo_lost:4159},{date:'Jun 4',total:7645,fo_lost:2271},
+  {date:'Jun 5',total:7617,fo_lost:2522},{date:'Jun 6',total:9068,fo_lost:3503},
+  {date:'Jun 7',total:10432,fo_lost:4317},{date:'Jun 8',total:7826,fo_lost:3705},
+  {date:'Jun 9',total:9182,fo_lost:4563},{date:'Jun 10',total:11505,fo_lost:6033},
+  {date:'Jun 11',total:22320,fo_lost:16162},{date:'Jun 12',total:29363,fo_lost:17458},
+  {date:'Jun 13',total:39215,fo_lost:14543},{date:'Jun 14',total:28695,fo_lost:10020},
+  {date:'Jun 15',total:14710,fo_lost:8321},{date:'Jun 16',total:16790,fo_lost:8606},
+  {date:'Jun 17',total:20868,fo_lost:7281},{date:'Jun 18',total:43426,fo_lost:8680},
+  {date:'Jun 19',total:21220,fo_lost:9174},{date:'Jun 20',total:19700,fo_lost:11763},
+  {date:'Jun 21',total:19978,fo_lost:11987},{date:'Jun 22',total:14631,fo_lost:8891}
+];
+
+const dailyMay = [
+  {date:'May 1',total:25355,fo_lost:17466},{date:'May 2',total:22853,fo_lost:15897},
+  {date:'May 3',total:23610,fo_lost:15806},{date:'May 4',total:21115,fo_lost:14209},
+  {date:'May 5',total:21224,fo_lost:15326},{date:'May 6',total:19866,fo_lost:14318},
+  {date:'May 7',total:20799,fo_lost:15441},{date:'May 8',total:23935,fo_lost:15818},
+  {date:'May 9',total:25413,fo_lost:15264},{date:'May 10',total:27244,fo_lost:16742},
+  {date:'May 11',total:19345,fo_lost:12238},{date:'May 12',total:17690,fo_lost:11931},
+  {date:'May 13',total:18173,fo_lost:12321},{date:'May 14',total:17589,fo_lost:12518},
+  {date:'May 15',total:17335,fo_lost:12162},{date:'May 16',total:14700,fo_lost:9153},
+  {date:'May 17',total:15795,fo_lost:9877},{date:'May 18',total:13260,fo_lost:8857},
+  {date:'May 19',total:13498,fo_lost:9511},{date:'May 20',total:15005,fo_lost:10568},
+  {date:'May 21',total:14555,fo_lost:10380},{date:'May 22',total:11103,fo_lost:4768}
+];
+
+const mtdDiffData = [-49.5,-44.3,-57.8,-63.8,-64.1,-54.4,-49.8,-67.3,-63.9,-57.8,15.4,66.0,115.8,63.1,-15.1,14.2,32.1,227.5,57.2,31.3,37.3,31.8];
+
+const partnerComp = [
+  {partner:'Amazonpay',jun:36813,may:692,jun_fo:2088,may_fo:669,jun_lost:12330,may_lost:2,jun_active:22395,may_active:21},
+  {partner:'CRED',jun:85404,may:150103,jun_fo:9028,may_fo:32585,jun_lost:16488,may_lost:38834,jun_active:59888,may_active:78684},
+  {partner:'CRM',jun:1173,may:0,jun_fo:200,may_fo:0,jun_lost:200,may_lost:0,jun_active:773,may_active:0},
+  {partner:'Cheggout',jun:33817,may:127767,jun_fo:29735,may_fo:122955,jun_lost:1978,may_lost:2336,jun_active:2104,may_active:2476},
+  {partner:'Famapp',jun:4494,may:5295,jun_fo:1405,may_fo:2563,jun_lost:2779,may_lost:1552,jun_active:310,may_active:1180},
+  {partner:'Gpay',jun:80580,may:38429,jun_fo:63083,may_fo:29421,jun_lost:15431,may_lost:5699,jun_active:2066,may_active:3309},
+  {partner:'Internal',jun:69440,may:0,jun_fo:0,may_fo:0,jun_lost:41,may_lost:0,jun_active:3,may_active:0},
+  {partner:'Mobikwik',jun:61276,may:57106,jun_fo:783,may_fo:790,jun_lost:5845,may_lost:4707,jun_active:54648,may_active:51609},
+  {partner:'Phonepe',jun:3604,may:0,jun_fo:1659,may_fo:0,jun_lost:1938,may_lost:0,jun_active:7,may_active:0},
+  {partner:'Razorpay',jun:11866,may:38969,jun_fo:6408,may_fo:37812,jun_lost:5434,may_lost:564,jun_active:24,may_active:593},
+  {partner:'TSS',jun:1281,may:1055,jun_fo:8,may_fo:2,jun_lost:68,may_lost:42,jun_active:1205,may_active:1011},
+];
+
+const byPartner = [
+  {partner:'CRED',total:81696},{partner:'Gpay',total:80580},{partner:'RNB',total:69396},
+  {partner:'Mobikwik',total:61276},{partner:'Amazonpay',total:36813},{partner:'Cheggout',total:33817},
+  {partner:'Razorpay',total:11866},{partner:'Famapp',total:4494},{partner:'Phonepe',total:2771},
+  {partner:'TSS',total:1281},{partner:'CRM',total:1173},{partner:'BBD',total:212}
+];
+
+const byFunded = [
+  {funded:'bb',total:221991},{funded:'vendor',total:142797},
+  {funded:'Category',total:10652},{funded:'Vendor',total:4514},
+  {funded:'bb/Vendor',total:4437},{funded:'Others',total:984}
+];
+
+const topCampaigns = [
+  {campaign:'BB160RNB',total:67471},{campaign:'BBGPFO06',total:48844},
+  {campaign:'CREDBB15',total:34276},{campaign:'MBKUPI',total:30833},
+  {campaign:'MBKNEW',total:30443},{campaign:'BBCHFO06',total:25123},
+  {campaign:'BBAPSGP06',total:13686},{campaign:'BBAPRF06',total:10250},
+  {campaign:'CREDBB5',total:10055},{campaign:'BBGPLB06',total:9586},
+  {campaign:'BBAPRL06',total:9536},{campaign:'BBGPFOIOS06',total:8151},
+  {campaign:'CREDBB65',total:7897},{campaign:'CREDBB06',total:7796},
+  {campaign:'BBGPFO05',total:6360}
+];
+
+// ─── UTILS ──────────────────────────────────────────────────────────────
+const fmt = n => n.toLocaleString('en-IN');
+const pct = (a,b) => b === 0 ? '—' : ((a-b)/b*100).toFixed(1)+'%';
+
+const COLORS = ['#f97316','#3b82f6','#22c55e','#a855f7','#eab308','#06b6d4','#ec4899','#14b8a6','#f43f5e','#84cc16','#8b5cf6','#fb923c'];
+
+const defaultChartOpts = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: '#1c2128', borderColor: '#30363d', borderWidth: 1,
+    titleColor: '#e6edf3', bodyColor: '#7d8590', padding: 10,
+    callbacks: { label: ctx => ' ' + fmt(ctx.raw) }
+  }},
+  scales: {
+    x: { grid: { color: 'rgba(48,54,61,0.5)', drawBorder: false }, ticks: { color: '#7d8590', font: { size: 10 } } },
+    y: { grid: { color: 'rgba(48,54,61,0.5)', drawBorder: false }, ticks: { color: '#7d8590', font: { size: 10 }, callback: v => v >= 1000 ? (v/1000)+'K' : v } }
+  }
+};
+
+// ─── CHARTS ─────────────────────────────────────────────────────────────
+
+// 1) Daily Trend
+new Chart(document.getElementById('dailyTrendChart'), {
+  type: 'line',
+  data: {
+    labels: dailyJun.map(d => d.date),
+    datasets: [
+      {
+        label: 'Jun 2026', data: dailyJun.map(d => d.total),
+        borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.1)',
+        fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#f97316', borderWidth: 2
+      },
+      {
+        label: 'May 2026', data: dailyMay.map(d => d.total),
+        borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.05)',
+        fill: false, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#3b82f6', borderWidth: 2, borderDash: [4,4]
+      }
+    ]
+  },
+  options: {
+    ...defaultChartOpts,
+    plugins: {
+      ...defaultChartOpts.plugins,
+      tooltip: { ...defaultChartOpts.plugins.tooltip,
+        callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmt(ctx.raw) }
+      }
+    }
+  }
+});
+
+// 2) MTD Diff % line
+new Chart(document.getElementById('diffChart'), {
+  type: 'bar',
+  data: {
+    labels: dailyJun.map((d,i) => 'D'+(i+1)),
+    datasets: [{
+      data: mtdDiffData,
+      backgroundColor: mtdDiffData.map(v => v >= 0 ? 'rgba(34,197,94,0.7)' : 'rgba(239,68,68,0.7)'),
+      borderRadius: 2
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      backgroundColor: '#1c2128', borderColor: '#30363d', borderWidth: 1,
+      titleColor: '#e6edf3', bodyColor: '#7d8590', padding: 8,
+      callbacks: { label: ctx => ' MTD Diff: ' + ctx.raw + '%' }
+    }},
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#7d8590', font: { size: 9 } } },
+      y: { grid: { color: 'rgba(48,54,61,0.5)', drawBorder: false }, ticks: { color: '#7d8590', font: { size: 9 }, callback: v => v+'%' } }
+    }
+  }
+});
+
+// 3) FO+Lost
+new Chart(document.getElementById('foLostChart'), {
+  type: 'bar',
+  data: {
+    labels: dailyJun.map(d => d.date),
+    datasets: [
+      {
+        label: 'Jun FO+Lost', data: dailyJun.map(d => d.fo_lost),
+        backgroundColor: 'rgba(249,115,22,0.75)', borderRadius: 4
+      },
+      {
+        label: 'May FO+Lost', data: dailyMay.map(d => d.fo_lost),
+        backgroundColor: 'rgba(59,130,246,0.4)', borderRadius: 4
+      }
+    ]
+  },
+  options: {
+    ...defaultChartOpts,
+    plugins: {
+      ...defaultChartOpts.plugins,
+      tooltip: { ...defaultChartOpts.plugins.tooltip,
+        callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmt(ctx.raw) }
+      }
+    }
+  }
+});
+
+// 4) Partner Donut
+new Chart(document.getElementById('partnerDonut'), {
+  type: 'doughnut',
+  data: {
+    labels: byPartner.map(p => p.partner),
+    datasets: [{ data: byPartner.map(p => p.total), backgroundColor: COLORS, borderWidth: 0, hoverBorderWidth: 2, hoverBorderColor: '#30363d' }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '65%',
+    plugins: {
+      legend: {
+        display: true, position: 'right',
+        labels: { color: '#7d8590', font: { size: 10 }, boxWidth: 10, padding: 8,
+          generateLabels: chart => chart.data.labels.map((l,i) => ({
+            text: l + ' (' + fmt(chart.data.datasets[0].data[i]) + ')',
+            fillStyle: COLORS[i], strokeStyle: 'transparent', fontColor: '#7d8590', index: i
+          }))
+        }
+      },
+      tooltip: {
+        backgroundColor: '#1c2128', borderColor: '#30363d', borderWidth: 1,
+        titleColor: '#e6edf3', bodyColor: '#7d8590', padding: 10,
+        callbacks: { label: ctx => ' ' + ctx.label + ': ' + fmt(ctx.raw) }
+      }
+    }
+  }
+});
+
+// 5) Campaign Bar (horizontal)
+new Chart(document.getElementById('campaignBar'), {
+  type: 'bar',
+  data: {
+    labels: topCampaigns.map(c => c.campaign),
+    datasets: [{ data: topCampaigns.map(c => c.total), backgroundColor: COLORS, borderRadius: 4 }]
+  },
+  options: {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      backgroundColor: '#1c2128', borderColor: '#30363d', borderWidth: 1,
+      titleColor: '#e6edf3', bodyColor: '#7d8590', padding: 10,
+      callbacks: { label: ctx => ' ' + fmt(ctx.raw) + ' redemptions' }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(48,54,61,0.5)', drawBorder: false }, ticks: { color: '#7d8590', font: { size: 10 }, callback: v => v >= 1000 ? (v/1000).toFixed(0)+'K' : v } },
+      y: { grid: { display: false }, ticks: { color: '#e6edf3', font: { size: 11 } } }
+    }
+  }
+});
+
+// 6) Funded By Donut
+const fundColors = ['#f97316','#3b82f6','#22c55e','#a855f7','#eab308','#06b6d4'];
+new Chart(document.getElementById('fundedDonut'), {
+  type: 'doughnut',
+  data: {
+    labels: byFunded.map(f => f.funded),
+    datasets: [{ data: byFunded.map(f => f.total), backgroundColor: fundColors, borderWidth: 0 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '60%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1c2128', borderColor: '#30363d', borderWidth: 1,
+        titleColor: '#e6edf3', bodyColor: '#7d8590', padding: 10,
+        callbacks: { label: ctx => ' ' + ctx.label + ': ' + fmt(ctx.raw) }
+      }
+    }
+  }
+});
+
+// Funded progress bars
+const totalFunded = byFunded.reduce((s,f) => s+f.total, 0);
+const progContainer = document.getElementById('fundedProgress');
+byFunded.forEach((f,i) => {
+  const pct = (f.total/totalFunded*100).toFixed(1);
+  progContainer.innerHTML += `
+    <div class="progress-item">
+      <div class="progress-label">
+        <span class="progress-name" style="color:${fundColors[i]}">${f.funded}</span>
+        <span class="progress-val">${fmt(f.total)} <span style="color:${fundColors[i]}">(${pct}%)</span></span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" style="width:${pct}%;background:${fundColors[i]}"></div>
+      </div>
+    </div>`;
+});
+
+// 7) Partner grouped bar
+const partnerLabels = partnerComp.map(p => p.partner);
+new Chart(document.getElementById('partnerGroupBar'), {
+  type: 'bar',
+  data: {
+    labels: partnerLabels,
+    datasets: [
+      { label: 'Jun MTD', data: partnerComp.map(p => p.jun), backgroundColor: 'rgba(249,115,22,0.8)', borderRadius: 4 },
+      { label: 'May MTD', data: partnerComp.map(p => p.may), backgroundColor: 'rgba(59,130,246,0.5)', borderRadius: 4 }
+    ]
+  },
+  options: {
+    ...defaultChartOpts,
+    plugins: {
+      ...defaultChartOpts.plugins,
+      legend: {
+        display: true, labels: { color: '#7d8590', font: { size: 11 }, boxWidth: 12, padding: 16 }
+      },
+      tooltip: { ...defaultChartOpts.plugins.tooltip,
+        callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmt(ctx.raw) }
+      }
+    }
+  }
+});
+
+// ─── PARTNER TABLE ───────────────────────────────────────────────────────
+const tbody = document.getElementById('partnerTableBody');
+partnerComp.forEach(p => {
+  const diff = p.jun - p.may;
+  const diffPct = p.may === 0 ? '—' : ((diff/p.may)*100).toFixed(1)+'%';
+  const cls = diff >= 0 ? 'diff-pos' : 'diff-neg';
+  const sign = diff >= 0 ? '+' : '';
+  tbody.innerHTML += `
+    <tr>
+      <td>${p.partner}</td>
+      <td>${fmt(p.jun)}</td>
+      <td>${fmt(p.may)}</td>
+      <td>${fmt(p.jun_fo)}</td>
+      <td>${fmt(p.may_fo)}</td>
+      <td>${fmt(p.jun_lost)}</td>
+      <td>${fmt(p.may_lost)}</td>
+      <td>${fmt(p.jun_active)}</td>
+      <td>${fmt(p.may_active)}</td>
+      <td class="${cls}">${sign}${diffPct}</td>
+    </tr>`;
+});
+</script>
+</body>
+</html>
